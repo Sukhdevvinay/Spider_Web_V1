@@ -345,11 +345,12 @@ function updateBolt(
 // UPDATE LIGHTNING NETWORK
 // ------------------------------------------------------------
 
-function updateLightning(time, intensity, electro, points) {
+function updateLightning(time, intensity, electro, getEndpoints) {
     if (!vfx || !electro) return;
 
     electro.updateMatrixWorld(true);
 
+    const points = getEndpoints();
     if (!points) return;
 
     for (let i = 0; i < vfx.arcs.length; i++) {
@@ -442,8 +443,8 @@ function updateLightning(time, intensity, electro, points) {
             vfx = effectState;
             createLightning();
         },
-        update(time, intensity, electro, points) {
-            updateLightning(time, intensity, electro, points);
+        update(time, intensity, electro, getEndpoints) {
+            updateLightning(time, intensity, electro, getEndpoints);
         }
     };
 }
