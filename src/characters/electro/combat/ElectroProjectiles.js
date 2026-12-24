@@ -119,6 +119,8 @@ export class ElectroProjectiles {
         const group = new THREE.Group();
         group.position.copy(start);
         group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+        const attackLight = new THREE.PointLight(0xffc12b, 1.35, 3.8, 2);
+        group.add(attackLight);
         this.scene.add(group);
 
         const effect = {
@@ -264,6 +266,7 @@ export class ElectroProjectiles {
                 group.rotation.z += delta * 2.2;
                 group.rotation.x += delta * 1.1;
             }
+            attackLight.intensity = 1.0 + Math.sin(effect.age * 34) * 0.35;
             if (type === 'beam') {
                 group.scale.x = group.scale.y = 0.85 + Math.sin(effect.age * 55) * 0.12;
             }
