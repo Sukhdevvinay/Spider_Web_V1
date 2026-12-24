@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function createElectroSparksSystem({ scene, getCharacterHeight, getElectro }) {
+export function createElectroSparksSystem({ scene }) {
     let vfx = null;
     let characterHeight = 1;
     let electro = null;
