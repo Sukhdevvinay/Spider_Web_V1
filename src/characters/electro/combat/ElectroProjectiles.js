@@ -42,7 +42,14 @@ function makeLightning(start, end, segments = 9, spread = 0.12) {
     }
 
     const geometry = new THREE.BufferGeometry().setFromPoints(points);
-    const line = new THREE.Line(geometry, coreMaterial(0.95));
+    const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({
+        color: HOT_CORE,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+    }));
     line.frustumCulled = false;
     return line;
 }
