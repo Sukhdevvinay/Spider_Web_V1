@@ -1,5 +1,6 @@
 import { createHUD } from '../ui/HUD.js';
 import { createScene } from './Scene.js';
+import { GameLoop } from './GameLoop.js';
 import { Electro } from '../characters/electro/Electro.js';
 
 export class Game {
@@ -16,6 +17,7 @@ export class Game {
         this.controls = null;
         this.clock = null;
         this.electro = null;
+        this.gameLoop = null;
 
         this.handleResize = this.resize.bind(this);
         window.addEventListener('resize', this.handleResize);
@@ -38,7 +40,6 @@ export class Game {
             this.clock = setup.clock;
 
             this.resize();
-            this.renderer.setAnimationLoop(() => this.animate());
 
             this.electro = new Electro({
                 scene: this.scene,
@@ -50,20 +51,22 @@ export class Game {
                 chargeButton: this.chargeButton
             });
 
+            this.gameLoop = new GameLoop({
+                clock: this.clock,
+                update: delta => this.electro?.update(delta),
+                render: () => {
+                    this.controls.update();
+                    this.renderer.render(this.scene, this.camera);
+                }
+            });
+
+            this.gameLoop.start(this.renderer);
             await this.electro.load();
         } catch (error) {
             console.error(error);
             this.setStatus('ERROR: ' + error.message);
             this.chargeButton.disabled = true;
         }
-    }
-
-    animate() {
-        const delta = Math.min(this.clock.getDelta(), 0.05);
-
-        this.electro?.update(delta);
-        this.controls.update();
-        this.renderer.render(this.scene, this.camera);
     }
 
     resize() {
@@ -80,7 +83,7 @@ export class Game {
     }
 
     destroy() {
-        this.renderer?.setAnimationLoop(null);
+        this.gameLoop?.stop();
         this.electro?.destroy();
         window.removeEventListener('resize', this.handleResize);
     }
