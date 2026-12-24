@@ -12,3 +12,12 @@ export const MOVEMENT = {
 // Electro is assumed to face local +Z.
 // If W makes him move backward, change this to -1.
 export const MODEL_FORWARD_SIGN = 1;
+
+// ------------------------------------------------------------
+// ELECTRO JUMP PHYSICS
+// ------------------------------------------------------------
+
+export const JUMP_PHYSICS = {
+    initialVelocity: 5.2,
+    gravity: 13.5
+};
