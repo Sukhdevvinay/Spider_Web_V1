@@ -3,7 +3,11 @@ import { ElectroAnimationController } from './animations/ElectroAnimationControl
 import { ElectroMovement } from './movement/ElectroMovement.js';
 import { createElectroVFXSystem } from './effects/ElectroVFX.js';
 import { InputManager } from '../../input/InputManager.js';
-import { MOVEMENT, MODEL_FORWARD_SIGN } from '../../config/Settings.js';
+import {
+    MOVEMENT,
+    MODEL_FORWARD_SIGN,
+    JUMP_PHYSICS
+} from '../../config/Settings.js';
 
 export class Electro {
     constructor({ scene, camera, renderer, controls, clock, setStatus, chargeButton }) {
@@ -54,6 +58,10 @@ export class Electro {
             mixer: loaded.mixer,
             actions: loaded.actions,
             inputState: this.inputState,
+            character: this.character,
+            camera: this.camera,
+            controls: this.controls,
+            jumpSettings: JUMP_PHYSICS,
             setStatus: this.setStatus
         });
 
