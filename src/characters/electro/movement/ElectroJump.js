@@ -6,9 +6,6 @@ export class ElectroJump {
         this.setStatus = setStatus;
         this.onFinish = onFinish;
         this.active = false;
-
-        this.action.setLoop(2201, 1);
-        this.action.clampWhenFinished = true;
     }
 
     play() {
