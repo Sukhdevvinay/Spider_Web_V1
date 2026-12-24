@@ -12,22 +12,6 @@ export function createElectroVFXSystem({ scene, camera }) {
         chest: null
     };
 
-    const tempPositionA = new THREE.Vector3();
-    const tempPositionB = new THREE.Vector3();
-    const tempPositionC = new THREE.Vector3();
-    const tempPositionD = new THREE.Vector3();
-
-    const tempDirection = new THREE.Vector3();
-    const tempSide = new THREE.Vector3();
-    const tempUp = new THREE.Vector3();
-    const tempView = new THREE.Vector3();
-    const tempTangent = new THREE.Vector3();
-    const tempBase = new THREE.Vector3();
-    const tempEnd = new THREE.Vector3();
-
-    const tempLeftShoulder = new THREE.Vector3();
-    const tempRightShoulder = new THREE.Vector3();
-
 function createVFXMaterial(color, opacity = 1) {
     return new THREE.MeshBasicMaterial({
         color,
