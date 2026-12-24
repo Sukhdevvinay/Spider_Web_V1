@@ -37,6 +37,8 @@ export class ElectroJump {
     update(delta) {
         if (!this.active) return;
 
+        const oldY = this.character.position.y;
+
         this.velocityY -= this.settings.gravity * delta;
         this.character.position.y += this.velocityY * delta;
 
@@ -46,13 +48,9 @@ export class ElectroJump {
             this.finish();
         }
 
-        const verticalDelta = this.character.position.y - this.previousY;
-        if (Number.isFinite(verticalDelta) && verticalDelta !== 0) {
-            this.camera.position.y += verticalDelta;
-            this.controls.target.y += verticalDelta;
-        }
-
-        this.previousY = this.character.position.y;
+        const verticalDelta = this.character.position.y - oldY;
+        this.camera.position.y += verticalDelta;
+        this.controls.target.y += verticalDelta;
     }
 
     finish() {
@@ -60,7 +58,6 @@ export class ElectroJump {
 
         this.active = false;
         this.velocityY = 0;
-        this.previousY = this.character.position.y;
         this.setStatus('Electro landed.');
         this.onFinish();
     }
