@@ -1,9 +1,10 @@
 export class InputManager {
-    constructor({ inputState, onMovementInput, onCharge, onJump, chargeButton }) {
+    constructor({ inputState, onMovementInput, onCharge, onJump, onAttack, chargeButton }) {
         this.inputState = inputState;
         this.onMovementInput = onMovementInput;
         this.onCharge = onCharge;
         this.onJump = onJump;
+        this.onAttack = onAttack;
         this.chargeButton = chargeButton;
 
         this.handleKeyDown = this.handleKeyDown.bind(this);
@@ -28,13 +29,26 @@ export class InputManager {
             event.preventDefault();
         }
 
-        if (event.code === 'KeyE' && !event.repeat) {
+        if (event.repeat) return;
+
+        if (event.code === 'KeyE') {
             this.onCharge();
             return;
         }
 
         if (event.code === 'Space') {
-            if (!event.repeat) this.onJump();
+            this.onJump();
+            return;
+        }
+
+        if (event.code === 'KeyF') {
+            this.onAttack(1);
+            return;
+        }
+
+        const attackNumber = Number(event.code.replace('Digit', ''));
+        if (attackNumber >= 1 && attackNumber <= 8 && event.code.startsWith('Digit')) {
+            this.onAttack(attackNumber);
             return;
         }
 
