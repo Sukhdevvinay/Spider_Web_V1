@@ -132,7 +132,7 @@ export class ElectroProjectiles {
             distance: 0,
             range,
             age: 0,
-            duration: type === 'beam' ? 0.52 : 2.5,
+            duration: type === 'beam' ? 0.52 : type === 'strike' ? 0.68 : 2.5,
             impacted: false,
             update: null
         };
@@ -277,7 +277,8 @@ export class ElectroProjectiles {
                 const impactPosition = group.position.clone();
                 if (type === 'strike') impactPosition.addScaledVector(dir, 1.0);
                 if (type === 'beam') impactPosition.copy(target);
-                impactPosition.y = Math.max(0.08, impactPosition.y);
+                if (type === 'strike' || type === 'ground') impactPosition.y = 0.08;
+                else impactPosition.y = Math.max(0.08, impactPosition.y);
                 this.createImpact(impactPosition, type);
             }
             return finished;
