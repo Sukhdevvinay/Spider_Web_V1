@@ -34,7 +34,6 @@ function makeLightning(start, end, segments = 9, spread = 0.12) {
     for (let i = 0; i <= segments; i++) {
         const t = i / segments;
         const point = new THREE.Vector3().lerpVectors(start, end, t);
-
         if (i !== 0 && i !== segments) {
             point.addScaledVector(side, (Math.random() - 0.5) * spread);
             point.addScaledVector(up, (Math.random() - 0.5) * spread);
@@ -82,7 +81,7 @@ function makeImpact(scene, position, radius = 0.65) {
         group,
         update(delta) {
             group.scale.multiplyScalar(1 + delta * 2.8);
-            group.children[1].material.opacity = Math.max(0, group.children[1].material.opacity - delta * 1.8);
+            ring.material.opacity = Math.max(0, ring.material.opacity - delta * 1.8);
             flash.material.opacity = Math.max(0, flash.material.opacity - delta * 2.4);
             light.intensity = Math.max(0, light.intensity - delta * 8);
             return flash.material.opacity <= 0;
@@ -102,28 +101,23 @@ export class ElectroProjectiles {
         this.scene = scene;
         this.onImpact = onImpact;
         this.effects = [];
-        this.clock = 0;
     }
 
     launch(type, origin, direction, options = {}) {
         const dir = direction.clone().normalize();
-        const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-        const up = new THREE.Vector3(0, 1, 0);
         const start = origin.clone();
         const speed = options.speed || 10;
         const range = options.range || 13;
         const target = start.clone().addScaledVector(dir, range);
         const group = new THREE.Group();
         group.position.copy(start);
+        group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
         this.scene.add(group);
 
         const effect = {
             type,
             group,
-            start,
             direction: dir,
-            side,
-            up,
             target,
             speed,
             distance: 0,
@@ -135,34 +129,26 @@ export class ElectroProjectiles {
         };
 
         const addBolt = (from, to, spread = 0.18, segments = 10) => {
-            const bolt = makeLightning(from, to, segments, spread);
-            group.add(bolt);
-            return bolt;
+            group.add(makeLightning(from, to, segments, spread));
         };
 
         if (type === 'blast') {
-            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), coreMaterial());
-            group.add(orb);
+            group.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), coreMaterial()));
             group.add(makeGlow(new THREE.Vector3(), 0.29, 0.28));
             for (let i = 0; i < 4; i++) {
                 const angle = i * Math.PI * 0.5;
-                const from = new THREE.Vector3(Math.cos(angle) * 0.12, Math.sin(angle) * 0.12, 0);
-                addBolt(from, new THREE.Vector3(0, 0, -0.55), 0.09, 6);
+                addBolt(
+                    new THREE.Vector3(Math.cos(angle) * 0.12, Math.sin(angle) * 0.12, 0),
+                    new THREE.Vector3(0, 0, -0.55),
+                    0.09,
+                    6
+                );
             }
         } else if (type === 'wave') {
-            const wave = new THREE.Mesh(
-                new THREE.TorusGeometry(0.65, 0.055, 8, 48),
-                electricMaterial()
-            );
-            wave.rotation.y = Math.PI / 2;
+            const wave = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.055, 8, 48), electricMaterial());
             wave.scale.y = 1.8;
             group.add(wave);
-            const inner = new THREE.Mesh(
-                new THREE.CircleGeometry(0.62, 40),
-                electricMaterial(0.12)
-            );
-            inner.rotation.y = Math.PI / 2;
-            group.add(inner);
+            group.add(new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), electricMaterial(0.12)));
             for (let i = 0; i < 9; i++) {
                 const y = (i - 4) * 0.16;
                 addBolt(new THREE.Vector3(-0.1, y, 0), new THREE.Vector3(0.1, y * 1.4, -0.45), 0.15, 6);
@@ -176,16 +162,8 @@ export class ElectroProjectiles {
                 group.add(makeGlow(to, 0.12, 0.75));
             }
         } else if (type === 'sphere') {
-            const orb = new THREE.Mesh(
-                new THREE.SphereGeometry(0.34, 20, 16),
-                coreMaterial()
-            );
-            group.add(orb);
-            const shell = new THREE.Mesh(
-                new THREE.SphereGeometry(0.48, 16, 12),
-                electricMaterial(0.22)
-            );
-            group.add(shell);
+            group.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), coreMaterial()));
+            group.add(new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 12), electricMaterial(0.22)));
             for (let i = 0; i < 3; i++) {
                 const ring = new THREE.Mesh(
                     new THREE.TorusGeometry(0.43 + i * 0.045, 0.012, 5, 32),
@@ -195,10 +173,10 @@ export class ElectroProjectiles {
                 group.add(ring);
             }
             for (let i = 0; i < 8; i++) {
-                const a = i * Math.PI / 4;
+                const angle = i * Math.PI / 4;
                 addBolt(
-                    new THREE.Vector3(Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0),
-                    new THREE.Vector3(Math.cos(a + 0.5) * 0.48, Math.sin(a + 0.5) * 0.48, -0.2),
+                    new THREE.Vector3(Math.cos(angle) * 0.3, Math.sin(angle) * 0.3, 0),
+                    new THREE.Vector3(Math.cos(angle + 0.5) * 0.48, Math.sin(angle + 0.5) * 0.48, -0.2),
                     0.1,
                     5
                 );
@@ -208,14 +186,14 @@ export class ElectroProjectiles {
                 new THREE.CylinderGeometry(0.075, 0.11, range, 12, 1, true),
                 electricMaterial(0.75)
             );
-            beam.rotation.x = Math.PI / 2;
+            beam.rotation.x = -Math.PI / 2;
             beam.position.z = -range * 0.5;
             group.add(beam);
             const inner = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.025, 0.04, range, 10, 1, true),
                 coreMaterial(0.95)
             );
-            inner.rotation.x = Math.PI / 2;
+            inner.rotation.x = -Math.PI / 2;
             inner.position.z = -range * 0.5;
             group.add(inner);
             for (let i = 0; i < 7; i++) {
@@ -223,18 +201,17 @@ export class ElectroProjectiles {
                 addBolt(new THREE.Vector3(0, 0, z), new THREE.Vector3((Math.random() - 0.5) * 0.22, (Math.random() - 0.5) * 0.22, z - 0.8), 0.12, 5);
             }
         } else if (type === 'ground') {
-            const disc = new THREE.Mesh(
-                new THREE.RingGeometry(0.25, 0.78, 48),
-                electricMaterial(0.9)
-            );
-            disc.rotation.x = -Math.PI / 2;
+            const disc = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.78, 48), electricMaterial(0.9));
             disc.position.y = -0.78;
             group.add(disc);
             for (let i = 0; i < 12; i++) {
-                const a = i * Math.PI / 6;
-                const from = new THREE.Vector3(Math.cos(a) * 0.45, -0.76, Math.sin(a) * 0.45);
-                const to = new THREE.Vector3(Math.cos(a) * 0.95, -0.58, Math.sin(a) * 0.95);
-                addBolt(from, to, 0.12, 5);
+                const angle = i * Math.PI / 6;
+                addBolt(
+                    new THREE.Vector3(Math.cos(angle) * 0.45, -0.76, Math.sin(angle) * 0.45),
+                    new THREE.Vector3(Math.cos(angle) * 0.95, -0.58, Math.sin(angle) * 0.95),
+                    0.12,
+                    5
+                );
             }
         } else if (type === 'strike') {
             const strikePoint = new THREE.Vector3(0, -0.7, -1.0);
@@ -242,11 +219,7 @@ export class ElectroProjectiles {
             addBolt(new THREE.Vector3(-0.12, 2.7, -1.05), strikePoint, 0.2, 13);
             group.add(makeGlow(strikePoint, 0.28, 0.95));
         } else if (type === 'storm') {
-            const core = new THREE.Mesh(
-                new THREE.SphereGeometry(0.35, 16, 12),
-                coreMaterial(0.8)
-            );
-            group.add(core);
+            group.add(new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), coreMaterial(0.8)));
             for (let i = 0; i < 4; i++) {
                 const ring = new THREE.Mesh(
                     new THREE.TorusGeometry(0.65 + i * 0.12, 0.018, 5, 40),
@@ -256,10 +229,13 @@ export class ElectroProjectiles {
                 group.add(ring);
             }
             for (let i = 0; i < 12; i++) {
-                const a = i * Math.PI / 6;
-                const from = new THREE.Vector3(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0);
-                const to = new THREE.Vector3(Math.cos(a + 0.8) * 0.85, Math.sin(a + 0.8) * 0.85, -0.35);
-                addBolt(from, to, 0.22, 7);
+                const angle = i * Math.PI / 6;
+                addBolt(
+                    new THREE.Vector3(Math.cos(angle) * 0.4, Math.sin(angle) * 0.4, 0),
+                    new THREE.Vector3(Math.cos(angle + 0.8) * 0.85, Math.sin(angle + 0.8) * 0.85, -0.35),
+                    0.22,
+                    7
+                );
             }
         }
 
@@ -274,7 +250,7 @@ export class ElectroProjectiles {
 
             if (type === 'wave' || type === 'ground') {
                 const pulse = 1 + Math.sin(effect.age * 18) * 0.08;
-                group.scale.set(pulse, pulse, pulse);
+                group.scale.setScalar(pulse);
             }
             if (type === 'sphere' || type === 'storm') {
                 group.rotation.z += delta * 2.2;
@@ -304,8 +280,7 @@ export class ElectroProjectiles {
         const impact = makeImpact(this.scene, position, radius);
         this.effects.push({
             update: delta => impact.update(delta),
-            dispose: () => impact.dispose(),
-            impactOnly: true
+            dispose: () => impact.dispose()
         });
         this.onImpact({
             type,
@@ -316,7 +291,6 @@ export class ElectroProjectiles {
     }
 
     update(delta) {
-        this.clock += delta;
         for (let i = this.effects.length - 1; i >= 0; i--) {
             const effect = this.effects[i];
             if (!effect.update(delta)) continue;
