@@ -202,19 +202,20 @@ export class ElectroProjectiles {
             }
         } else if (type === 'ground') {
             const disc = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.78, 48), electricMaterial(0.9));
-            disc.position.y = -0.78;
+            disc.rotation.x = -Math.PI / 2;
+            disc.position.y = -1.05;
             group.add(disc);
             for (let i = 0; i < 12; i++) {
                 const angle = i * Math.PI / 6;
                 addBolt(
-                    new THREE.Vector3(Math.cos(angle) * 0.45, -0.76, Math.sin(angle) * 0.45),
-                    new THREE.Vector3(Math.cos(angle) * 0.95, -0.58, Math.sin(angle) * 0.95),
+                    new THREE.Vector3(Math.cos(angle) * 0.45, -1.03, Math.sin(angle) * 0.45),
+                    new THREE.Vector3(Math.cos(angle) * 0.95, -0.82, Math.sin(angle) * 0.95),
                     0.12,
                     5
                 );
             }
         } else if (type === 'strike') {
-            const strikePoint = new THREE.Vector3(0, -0.7, -1.0);
+            const strikePoint = new THREE.Vector3(0, -1.08, -1.0);
             addBolt(new THREE.Vector3(0.05, 3.8, -1), strikePoint, 0.32, 18);
             addBolt(new THREE.Vector3(-0.12, 2.7, -1.05), strikePoint, 0.2, 13);
             group.add(makeGlow(strikePoint, 0.28, 0.95));
