@@ -1,0 +1,932 @@
+import * as THREE from 'three';
+
+export function createElectroVFXSystem({ scene, camera }) {
+    let electro = null;
+    let characterHeight = 1;
+    let vfx = null;
+    let chargeIntensity = 0;
+
+    let bones = {
+        left: {},
+        right: {},
+        chest: null
+    };
+
+    const tempPositionA = new THREE.Vector3();
+    const tempPositionB = new THREE.Vector3();
+    const tempPositionC = new THREE.Vector3();
+    const tempPositionD = new THREE.Vector3();
+
+    const tempDirection = new THREE.Vector3();
+    const tempSide = new THREE.Vector3();
+    const tempUp = new THREE.Vector3();
+    const tempView = new THREE.Vector3();
+    const tempTangent = new THREE.Vector3();
+    const tempBase = new THREE.Vector3();
+    const tempEnd = new THREE.Vector3();
+
+    const tempLeftShoulder = new THREE.Vector3();
+    const tempRightShoulder = new THREE.Vector3();
+
+function createVFXMaterial(color, opacity = 1) {
+    return new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+    });
+}
+
+// ------------------------------------------------------------
+// FIND BONES
+// ------------------------------------------------------------
+
+function findVFXBones() {
+    const boneMap = {};
+
+    electro.traverse(object => {
+        if (!object.isBone) return;
+        boneMap[object.name] = object;
+    });
+
+    bones.left = {
+        upper: boneMap.upper_armL || null,
+        forearm: boneMap.forearmL || null,
+        hand: boneMap.handL || null
+    };
+
+    bones.right = {
+        upper: boneMap.upper_armR || null,
+        forearm: boneMap.forearmR || null,
+        hand: boneMap.handR || null
+    };
+
+    bones.chest = boneMap.chest || null;
+
+    console.log('Left arm bones:', bones.left);
+    console.log('Right arm bones:', bones.right);
+    console.log('Chest bone:', bones.chest);
+
+    for (const side of ['left', 'right']) {
+        for (const part of ['upper', 'forearm', 'hand']) {
+            if (!bones[side][part]) {
+                console.warn(`Missing ${side} ${part} bone.`);
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------
+// REUSABLE VECTORS
+// ------------------------------------------------------------
+
+const tempPositionA = new THREE.Vector3();
+const tempPositionB = new THREE.Vector3();
+const tempPositionC = new THREE.Vector3();
+const tempPositionD = new THREE.Vector3();
+
+const tempDirection = new THREE.Vector3();
+const tempSide = new THREE.Vector3();
+const tempUp = new THREE.Vector3();
+const tempView = new THREE.Vector3();
+const tempTangent = new THREE.Vector3();
+const tempBase = new THREE.Vector3();
+const tempEnd = new THREE.Vector3();
+
+const tempLeftShoulder = new THREE.Vector3();
+const tempRightShoulder = new THREE.Vector3();
+
+function getBonePosition(bone, target) {
+    if (!bone) {
+        return target.set(0, characterHeight * 0.5, 0);
+    }
+
+    bone.getWorldPosition(target);
+    return target;
+}
+
+// ------------------------------------------------------------
+// CHEST ANCHOR
+// ------------------------------------------------------------
+
+function getChestAnchor(target) {
+    const chestPosition = getBonePosition(
+        bones.chest,
+        tempPositionA
+    );
+
+    const leftShoulder = getBonePosition(
+        bones.left.upper,
+        tempLeftShoulder
+    );
+
+    const rightShoulder = getBonePosition(
+        bones.right.upper,
+        tempRightShoulder
+    );
+
+    tempPositionB
+        .addVectors(leftShoulder, rightShoulder)
+        .multiplyScalar(0.5);
+
+    target.lerpVectors(
+        chestPosition,
+        tempPositionB,
+        0.48
+    );
+
+    target.z += 0.035;
+
+    return target;
+}
+
+// ------------------------------------------------------------
+// HAND LIGHTS
+// ------------------------------------------------------------
+
+function createHandEnergy() {
+    for (const side of ['left', 'right']) {
+        const bone = bones[side].hand;
+
+        if (!bone) continue;
+
+        const light = new THREE.PointLight(
+            0x62dfff,
+            0,
+            0.32,
+            2
+        );
+
+        light.name = `ELECTRO_HAND_LIGHT_${side}`;
+        light.position.set(0, 0, 0);
+
+        bone.add(light);
+
+        vfx.handLights.push(light);
+    }
+}
+
+// ------------------------------------------------------------
+// CHEST CORE
+// ------------------------------------------------------------
+
+function createChestCore() {
+    const group = new THREE.Group();
+
+    group.name = 'ELECTRO_CHEST_ENERGY_CORE';
+
+    const core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.043, 10, 8),
+        createVFXMaterial(0x42dfff, 0)
+    );
+
+    const innerCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.016, 8, 6),
+        createVFXMaterial(0xffffff, 0)
+    );
+
+    group.add(core);
+    group.add(innerCore);
+
+    const rings = [];
+
+    for (let i = 0; i < 2; i++) {
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(
+                0.070 + i * 0.032,
+                0.0035,
+                4,
+                20
+            ),
+            createVFXMaterial(0x16aaff, 0)
+        );
+
+        group.add(ring);
+        rings.push(ring);
+    }
+
+    scene.add(group);
+
+    vfx.chestCore = group;
+    vfx.chestCoreSphere = core;
+    vfx.chestInnerCore = innerCore;
+    vfx.chestRings = rings;
+
+    vfx.chestLight = new THREE.PointLight(
+        0x19aaff,
+        0,
+        0.85
+    );
+
+    group.add(vfx.chestLight);
+}
+
+// ------------------------------------------------------------
+// CREATE THICK LIGHTNING RIBBON
+// ------------------------------------------------------------
+
+function createBoltLayer(pointCount, color, opacity) {
+    const geometry = new THREE.BufferGeometry();
+
+    const positions = new Float32Array(pointCount * 2 * 3);
+    const indices = [];
+
+    for (let i = 0; i < pointCount - 1; i++) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+
+        indices.push(a, b, c);
+        indices.push(b, d, c);
+    }
+
+    geometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(positions, 3)
+    );
+
+    geometry.setIndex(indices);
+
+    const material = createVFXMaterial(color, opacity);
+
+    const mesh = new THREE.Mesh(geometry, material);
+
+    mesh.frustumCulled = false;
+
+    scene.add(mesh);
+
+    return {
+        mesh,
+        geometry,
+        positions,
+        material
+    };
+}
+
+function createBolt(
+    pointCount,
+    outerColor,
+    coreColor,
+    thickness = 0.012,
+    opacity = 1
+) {
+    const outer = createBoltLayer(
+        pointCount,
+        outerColor,
+        opacity * 0.48
+    );
+
+    const core = createBoltLayer(
+        pointCount,
+        0xb8f5ff,
+        opacity
+    );
+
+    return {
+        pointCount,
+        outer,
+        core,
+        thickness,
+        opacity,
+        centerPositions: new Float32Array(pointCount * 3)
+    };
+}
+
+// ------------------------------------------------------------
+// CREATE ARM LIGHTNING
+// ------------------------------------------------------------
+
+function createLightning() {
+    const definitions = [
+        {
+            start: 'leftUpper',
+            end: 'leftForearm',
+            outer: 0x087aff,
+            core: 0xb8f5ff,
+            thickness: 0.013,
+            opacity: 0.95
+        },
+        {
+            start: 'leftForearm',
+            end: 'leftHand',
+            outer: 0x087aff,
+            core: 0xb8f5ff,
+            thickness: 0.014,
+            opacity: 1
+        },
+        {
+            start: 'rightUpper',
+            end: 'rightForearm',
+            outer: 0x087aff,
+            core: 0xb8f5ff,
+            thickness: 0.013,
+            opacity: 0.95
+        },
+        {
+            start: 'rightForearm',
+            end: 'rightHand',
+            outer: 0x087aff,
+            core: 0xb8f5ff,
+            thickness: 0.014,
+            opacity: 1
+        },
+        {
+            start: 'chest',
+            end: 'leftUpper',
+            outer: 0x087aff,
+            core: 0xb8f5ff,
+            thickness: 0.008,
+            opacity: 0.55
+        },
+        {
+            start: 'chest',
+            end: 'rightUpper',
+            outer: 0x087aff,
+            core: 0xb8f5ff,
+            thickness: 0.008,
+            opacity: 0.55
+        }
+    ];
+
+    for (const definition of definitions) {
+        const bolt = createBolt(
+            9,
+            definition.outer,
+            definition.core,
+            definition.thickness,
+            definition.opacity
+        );
+
+        bolt.start = definition.start;
+        bolt.end = definition.end;
+
+        vfx.arcs.push(bolt);
+    }
+
+    for (let i = 0; i < 8; i++) {
+        const branch = createBolt(
+            4,
+            0x168bff,
+            0xb8f5ff,
+            0.0065,
+            0.7
+        );
+
+        branch.parentArc = i % 4;
+        branch.parentPoint = 2 + (i % 4);
+        branch.sideSign = i % 2 === 0 ? 1 : -1;
+        branch.directionSeed = i * 2.37;
+
+        vfx.branches.push(branch);
+    }
+}
+
+// ------------------------------------------------------------
+// SPARKS
+// ------------------------------------------------------------
+
+function createSparks() {
+    const count = 40;
+
+    const positions = new Float32Array(count * 3);
+    const velocities = [];
+
+    for (let i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 0.55;
+
+        positions[i * 3 + 1] =
+            characterHeight * (0.35 + Math.random() * 0.45);
+
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 0.35;
+
+        velocities.push(
+            new THREE.Vector3(
+                (Math.random() - 0.5) * 0.7,
+                0.25 + Math.random() * 0.8,
+                (Math.random() - 0.5) * 0.7
+            )
+        );
+    }
+
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(positions, 3)
+    );
+
+    const material = new THREE.PointsMaterial({
+        color: 0x70dcff,
+        size: 0.018,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        sizeAttenuation: true
+    });
+
+    const points = new THREE.Points(geometry, material);
+
+    points.frustumCulled = false;
+
+    scene.add(points);
+
+    points.position.copy(electro.position);
+
+    vfx.sparks = {
+        points,
+        positions,
+        velocities,
+        count
+    };
+}
+
+// ------------------------------------------------------------
+// INITIALIZE VFX
+// ------------------------------------------------------------
+
+function createElectroVFX() {
+    vfx = {
+        handLights: [],
+
+        chestCore: null,
+        chestCoreSphere: null,
+        chestInnerCore: null,
+        chestRings: [],
+        chestLight: null,
+
+        arcs: [],
+        branches: [],
+
+        sparks: null,
+
+        endpoints: {
+            leftUpper: new THREE.Vector3(),
+            leftForearm: new THREE.Vector3(),
+            leftHand: new THREE.Vector3(),
+
+            rightUpper: new THREE.Vector3(),
+            rightForearm: new THREE.Vector3(),
+            rightHand: new THREE.Vector3(),
+
+            chest: new THREE.Vector3()
+        }
+    };
+
+    findVFXBones();
+
+    createHandEnergy();
+    createChestCore();
+    createLightning();
+    createSparks();
+
+    console.log('Electro V6 V2 VFX initialized.');
+}
+
+// ------------------------------------------------------------
+// UPDATE LIGHTNING ENDPOINTS
+// ------------------------------------------------------------
+
+function updateLightningEndpoints() {
+    const points = vfx.endpoints;
+
+    getBonePosition(bones.left.upper, points.leftUpper);
+    getBonePosition(bones.left.forearm, points.leftForearm);
+    getBonePosition(bones.left.hand, points.leftHand);
+
+    getBonePosition(bones.right.upper, points.rightUpper);
+    getBonePosition(bones.right.forearm, points.rightForearm);
+    getBonePosition(bones.right.hand, points.rightHand);
+
+    getChestAnchor(points.chest);
+
+    return points;
+}
+
+// ------------------------------------------------------------
+// UPDATE ONE THICK LIGHTNING BOLT
+// ------------------------------------------------------------
+
+function updateBoltLayer(
+    layer,
+    centerPositions,
+    pointCount,
+    width,
+    intensity
+) {
+    const positions = layer.positions;
+
+    for (let i = 0; i < pointCount; i++) {
+        const index = i * 3;
+
+        const center = tempBase.set(
+            centerPositions[index],
+            centerPositions[index + 1],
+            centerPositions[index + 2]
+        );
+
+        const previous = Math.max(0, i - 1);
+        const next = Math.min(pointCount - 1, i + 1);
+
+        tempDirection.set(
+            centerPositions[next * 3] - centerPositions[previous * 3],
+            centerPositions[next * 3 + 1] - centerPositions[previous * 3 + 1],
+            centerPositions[next * 3 + 2] - centerPositions[previous * 3 + 2]
+        );
+
+        if (tempDirection.lengthSq() < 0.000001) {
+            tempDirection.set(1, 0, 0);
+        } else {
+            tempDirection.normalize();
+        }
+
+        tempView.subVectors(camera.position, center);
+
+        if (tempView.lengthSq() < 0.000001) {
+            tempView.set(0, 0, 1);
+        } else {
+            tempView.normalize();
+        }
+
+        tempSide.crossVectors(tempDirection, tempView);
+
+        if (tempSide.lengthSq() < 0.000001) {
+            tempSide.set(0, 1, 0);
+        } else {
+            tempSide.normalize();
+        }
+
+        const taper = 0.55 + Math.sin(
+            (i / (pointCount - 1)) * Math.PI
+        ) * 0.45;
+
+        const halfWidth = width * taper * 0.5;
+
+        const leftIndex = index * 2;
+        const rightIndex = leftIndex + 3;
+
+        positions[leftIndex] =
+            center.x + tempSide.x * halfWidth;
+
+        positions[leftIndex + 1] =
+            center.y + tempSide.y * halfWidth;
+
+        positions[leftIndex + 2] =
+            center.z + tempSide.z * halfWidth;
+
+        positions[rightIndex] =
+            center.x - tempSide.x * halfWidth;
+
+        positions[rightIndex + 1] =
+            center.y - tempSide.y * halfWidth;
+
+        positions[rightIndex + 2] =
+            center.z - tempSide.z * halfWidth;
+    }
+
+    layer.geometry.attributes.position.needsUpdate = true;
+    layer.geometry.computeBoundingSphere();
+}
+
+// ------------------------------------------------------------
+// UPDATE COMPLETE BOLT
+// ------------------------------------------------------------
+
+function updateBolt(
+    bolt,
+    start,
+    end,
+    time,
+    seed,
+    intensity
+) {
+    const count = bolt.pointCount;
+    const centerPositions = bolt.centerPositions;
+
+    tempDirection.subVectors(end, start);
+
+    tempSide.set(
+        tempDirection.z,
+        0,
+        -tempDirection.x
+    );
+
+    if (tempSide.lengthSq() < 0.0001) {
+        tempSide.set(1, 0, 0);
+    } else {
+        tempSide.normalize();
+    }
+
+    const phase = time * 34 + seed * 5.7;
+
+    for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+
+        tempBase.lerpVectors(start, end, t);
+
+        const envelope = Math.sin(t * Math.PI);
+
+        const waveA = Math.sin(phase + i * 4.1);
+        const waveB = Math.cos(phase * 1.31 + i * 6.3);
+        const waveC = Math.sin(phase * 1.7 + i * 2.8);
+
+        const jitter = envelope * (
+            waveA * 0.040 +
+            waveB * 0.022
+        );
+
+        tempBase.addScaledVector(tempSide, jitter);
+
+        tempBase.y += envelope * waveC * 0.030;
+
+        tempBase.z +=
+            envelope * Math.cos(phase + i * 3.2) * 0.018;
+
+        const index = i * 3;
+
+        centerPositions[index] = tempBase.x;
+        centerPositions[index + 1] = tempBase.y;
+        centerPositions[index + 2] = tempBase.z;
+    }
+
+    const flicker = 0.82 + Math.sin(
+        time * 45 + seed * 7
+    ) * 0.18;
+
+    const boltIntensity = intensity * bolt.opacity * flicker;
+
+    updateBoltLayer(
+        bolt.outer,
+        centerPositions,
+        count,
+        bolt.thickness,
+        boltIntensity
+    );
+
+    updateBoltLayer(
+        bolt.core,
+        centerPositions,
+        count,
+        bolt.thickness * 0.36,
+        boltIntensity
+    );
+
+    bolt.outer.material.opacity = boltIntensity * 0.48;
+    bolt.core.material.opacity = boltIntensity;
+}
+
+// ------------------------------------------------------------
+// UPDATE LIGHTNING NETWORK
+// ------------------------------------------------------------
+
+function updateLightning(time, intensity) {
+    if (!vfx || !electro) return;
+
+    electro.updateMatrixWorld(true);
+
+    const points = updateLightningEndpoints();
+
+    for (let i = 0; i < vfx.arcs.length; i++) {
+        const bolt = vfx.arcs[i];
+
+        updateBolt(
+            bolt,
+            points[bolt.start],
+            points[bolt.end],
+            time,
+            i,
+            intensity
+        );
+    }
+
+    for (let i = 0; i < vfx.branches.length; i++) {
+        const branch = vfx.branches[i];
+
+        const parent = vfx.arcs[branch.parentArc];
+        const parentPositions = parent.centerPositions;
+
+        const pointIndex = branch.parentPoint * 3;
+
+        const branchStart = tempBase.set(
+            parentPositions[pointIndex],
+            parentPositions[pointIndex + 1],
+            parentPositions[pointIndex + 2]
+        ).clone();
+
+        tempDirection.subVectors(
+            points[parent.end],
+            points[parent.start]
+        );
+
+        if (tempDirection.lengthSq() < 0.0001) {
+            tempDirection.set(1, 0, 0);
+        } else {
+            tempDirection.normalize();
+        }
+
+        const angle = branch.directionSeed + time * 1.8;
+
+        tempSide.set(
+            Math.cos(angle),
+            Math.sin(angle * 1.3),
+            Math.sin(angle)
+        );
+
+        tempSide.addScaledVector(
+            tempDirection,
+            -tempSide.dot(tempDirection)
+        );
+
+        if (tempSide.lengthSq() < 0.0001) {
+            tempSide.set(0, 0, 1);
+        } else {
+            tempSide.normalize();
+        }
+
+        const length = 0.075 + (
+            0.055 * (
+                0.5 + 0.5 * Math.sin(time * 17 + i * 2)
+            )
+        );
+
+        tempEnd.copy(branchStart);
+
+        tempEnd.addScaledVector(
+            tempSide,
+            length * branch.sideSign
+        );
+
+        tempEnd.y += Math.sin(time * 22 + i * 3) * 0.025;
+
+        updateBolt(
+            branch,
+            branchStart,
+            tempEnd,
+            time,
+            i + 20,
+            intensity
+        );
+    }
+}
+
+// ------------------------------------------------------------
+// UPDATE CHEST CORE
+// ------------------------------------------------------------
+
+function updateChestCore(time, intensity) {
+    if (!vfx || !vfx.chestCore) return;
+
+    const chestPosition = getChestAnchor(tempPositionC);
+
+    vfx.chestCore.position.copy(chestPosition);
+
+    const pulse = 0.82 + Math.sin(time * 13) * 0.18;
+
+    vfx.chestCoreSphere.material.opacity =
+        0.85 * intensity * pulse;
+
+    vfx.chestInnerCore.material.opacity =
+        intensity * pulse;
+
+    const scale = 0.85 + Math.sin(time * 16) * 0.08;
+
+    vfx.chestCore.scale.setScalar(scale);
+
+    for (let i = 0; i < vfx.chestRings.length; i++) {
+        const ring = vfx.chestRings[i];
+
+        ring.material.opacity =
+            0.55 * intensity * pulse;
+
+        ring.rotation.z +=
+            (i === 0 ? 1 : -1) * 0.025;
+    }
+
+    vfx.chestLight.intensity =
+        1.2 * intensity * pulse;
+}
+
+// ------------------------------------------------------------
+// UPDATE HAND LIGHTS
+// ------------------------------------------------------------
+
+function updateHandEnergy(time, intensity) {
+    for (let i = 0; i < vfx.handLights.length; i++) {
+        const light = vfx.handLights[i];
+
+        const pulse = 0.7 + Math.sin(time * 22 + i * 2) * 0.3;
+
+        light.intensity = 0.55 * intensity * pulse;
+    }
+}
+
+// ------------------------------------------------------------
+// UPDATE SPARKS
+// ------------------------------------------------------------
+
+const sparkCenter = new THREE.Vector3();
+
+function updateSparks(delta, intensity) {
+    if (!vfx || !vfx.sparks) return;
+
+    const sparks = vfx.sparks;
+    const positions = sparks.positions;
+
+    sparkCenter.set(
+        0,
+        characterHeight * 0.55,
+        0
+    );
+
+    sparks.points.position.copy(electro.position);
+
+    for (let i = 0; i < sparks.count; i++) {
+        const index = i * 3;
+
+        let x = positions[index];
+        let y = positions[index + 1];
+        let z = positions[index + 2];
+
+        const velocity = sparks.velocities[i];
+
+        x += velocity.x * delta;
+        y += velocity.y * delta;
+        z += velocity.z * delta;
+
+        const dx = x - sparkCenter.x;
+        const dy = y - sparkCenter.y;
+        const dz = z - sparkCenter.z;
+
+        const distance = Math.sqrt(
+            dx * dx + dy * dy + dz * dz
+        );
+
+        if (
+            distance > 0.85 ||
+            y > characterHeight * 1.05 ||
+            y < 0
+        ) {
+            x = (Math.random() - 0.5) * 0.55;
+
+            y = characterHeight * (
+                0.35 + Math.random() * 0.45
+            );
+
+            z = (Math.random() - 0.5) * 0.35;
+
+            velocity.set(
+                (Math.random() - 0.5) * 0.7,
+                0.25 + Math.random() * 0.8,
+                (Math.random() - 0.5) * 0.7
+            );
+        }
+
+        positions[index] = x;
+        positions[index + 1] = y;
+        positions[index + 2] = z;
+    }
+
+    sparks.points.geometry.attributes.position.needsUpdate = true;
+
+    sparks.points.material.opacity = intensity * 0.75;
+}
+
+// ------------------------------------------------------------
+// UPDATE ALL VFX
+// ------------------------------------------------------------
+
+function updateVFX(delta, isCharging, elapsedTime) {
+    if (!vfx) return;
+
+    const targetIntensity = isCharging ? 1 : 0;
+
+    chargeIntensity = THREE.MathUtils.damp(
+        chargeIntensity,
+        targetIntensity,
+        4.5,
+        delta
+    );
+
+    const time = elapsedTime;
+
+    updateChestCore(time, chargeIntensity);
+    updateHandEnergy(time, chargeIntensity);
+    updateLightning(time, chargeIntensity);
+    updateSparks(delta, chargeIntensity);
+}
+
+    return {
+        initialize(character, height) {
+            electro = character;
+            characterHeight = height;
+            createElectroVFX();
+        },
+        update(delta, isCharging, elapsedTime) {
+            updateVFX(delta, isCharging, elapsedTime);
+        }
+    };
+}
