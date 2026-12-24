@@ -2,8 +2,11 @@
 import './style.css';
 
 import * as THREE from 'three';
+import { createHUD } from './ui/HUD.js';
+import { ASSETS } from './config/Assets.js';
+import { MOVEMENT, MODEL_FORWARD_SIGN } from './config/Settings.js';
+import { createScene } from './core/Scene.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ============================================================
 // SPIDER-MAN VS ELECTRO
@@ -52,37 +55,6 @@ app.innerHTML = `
 const viewport = document.querySelector('#viewport');
 const statusElement = document.querySelector('#status');
 const chargeButton = document.querySelector('#charge-button');
-
-// ------------------------------------------------------------
-// ASSETS
-// ------------------------------------------------------------
-
-const ASSETS = {
-    model: '/models/electro/Electro_Model_V6.fbx',
-    idle: '/models/electro/Electro_Idle.fbx',
-    charge: '/models/electro/Electro_Charge.fbx',
-    walk: '/models/electro/Electro_Walk_V2.fbx',
-    run: '/models/electro/Electro_Run_V2.fbx',
-    jump: '/models/electro/Electro_Jump_V2.fbx',
-
-    baseColor: '/textures/Electro_BaseColor.png',
-    metallicRoughness: '/textures/Electro_MetallicRoughness.png'
-};
-
-// ------------------------------------------------------------
-// MOVEMENT SETTINGS
-// ------------------------------------------------------------
-
-const MOVEMENT = {
-    walkSpeed: 1.35,
-    runSpeed: 2.65,
-    backwardSpeed: 1.0,
-    turnSpeed: 2.4
-};
-
-// Electro is assumed to face local +Z.
-// If W makes him move backward, change this to -1.
-const MODEL_FORWARD_SIGN = 1;
 
 // ------------------------------------------------------------
 // GLOBAL VARIABLES
@@ -1824,7 +1796,7 @@ function animate() {
 
 async function startGame() {
     try {
-        createScene();
+        ({ scene, camera, renderer, controls, clock } = createScene(viewport));
 
         resizeRenderer();
 
