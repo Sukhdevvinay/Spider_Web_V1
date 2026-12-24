@@ -355,7 +355,7 @@ function updateVFX(delta, isCharging, elapsedTime) {
 
     updateChestCore(time, chargeIntensity);
     updateHandEnergy(time, chargeIntensity);
-    lightning.update(time, chargeIntensity, electro, updateLightningEndpoints());
+    lightning.update(time, chargeIntensity, electro, updateLightningEndpoints);
     sparks.update(delta, chargeIntensity);
 }
 
