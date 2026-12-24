@@ -2,7 +2,16 @@ import * as THREE from 'three';
 import { ElectroJump } from '../movement/ElectroJump.js';
 
 export class ElectroAnimationController {
-    constructor({ mixer, actions, inputState, setStatus }) {
+    constructor({
+        mixer,
+        actions,
+        inputState,
+        character,
+        camera,
+        controls,
+        jumpSettings,
+        setStatus
+    }) {
         this.mixer = mixer;
         this.actions = actions;
         this.inputState = inputState;
@@ -22,6 +31,10 @@ export class ElectroAnimationController {
         actions.jump.clampWhenFinished = true;
 
         this.jump = new ElectroJump({
+            character,
+            camera,
+            controls,
+            settings: jumpSettings,
             action: actions.jump,
             playAction: (action, fade) => this.playAction(action, fade),
             canStart: () => !!this.mixer && !this.isCharging && !this.jump.active,
@@ -34,10 +47,6 @@ export class ElectroAnimationController {
                 this.isCharging = false;
                 this.setStatus('Electro ready.');
                 this.updateMovementAnimation(true);
-            }
-
-            if (event.action === actions.jump) {
-                this.jump.finish();
             }
         });
     }
@@ -124,5 +133,6 @@ export class ElectroAnimationController {
 
     update(delta) {
         this.mixer.update(delta);
+        this.jump.update(delta);
     }
 }
