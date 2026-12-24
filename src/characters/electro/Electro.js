@@ -2,6 +2,7 @@ import { ElectroLoader } from './ElectroLoader.js';
 import { ElectroAnimationController } from './animations/ElectroAnimationController.js';
 import { ElectroMovement } from './movement/ElectroMovement.js';
 import { createElectroVFXSystem } from './effects/ElectroVFX.js';
+import { ElectroCombat } from './combat/ElectroCombat.js';
 import { InputManager } from '../../input/InputManager.js';
 import {
     MOVEMENT,
@@ -22,6 +23,7 @@ export class Electro {
         this.character = null;
         this.animation = null;
         this.movement = null;
+        this.combat = null;
 
         this.inputState = {
             forward: false,
@@ -46,6 +48,7 @@ export class Electro {
             onMovementInput: () => this.updateMovementAnimation(),
             onCharge: () => this.playCharge(),
             onJump: () => this.playJump(),
+            onAttack: number => this.attack(number),
             chargeButton
         });
     }
@@ -75,14 +78,23 @@ export class Electro {
             isBusy: () => this.animation.isBusy
         });
 
+        this.combat = new ElectroCombat({
+            scene: this.scene,
+            character: this.character,
+            setStatus: this.setStatus,
+            onImpact: impact => {
+                console.log('[ENVIRONMENT IMPACT EVENT]', impact);
+            }
+        });
+
         this.vfx.initialize(this.character, loaded.characterHeight);
         this.animation.start();
 
         this.chargeButton.disabled = false;
         this.setStatus(
-            'Electro loaded. W: Walk, Shift+W: Run, S: Backward, A/D: Turn.'
+            'Electro loaded. Move: W/S, Turn: A/D, Jump: Space, Charge: E, Attacks: 1-8.'
         );
-        console.log('Electro Movement System V1 ready!');
+        console.log('Electro Movement and Attack Systems ready!');
     }
 
     updateMovementAnimation(force = false) {
@@ -97,10 +109,16 @@ export class Electro {
         this.animation?.playCharge();
     }
 
+    attack(number) {
+        if (!this.combat || this.animation?.isJumping) return;
+        this.combat.attack(number);
+    }
+
     update(delta) {
         if (this.animation) {
             this.animation.update(delta);
             this.movement.update(delta);
+            this.combat?.update(delta);
             this.vfx.update(
                 delta,
                 this.animation.isCharging,
@@ -111,5 +129,6 @@ export class Electro {
 
     destroy() {
         this.input.destroy();
+        this.combat?.destroy();
     }
 }
