@@ -10,6 +10,6 @@ export const ASSETS = {
     run: '/models/electro/Electro_Run_V2.fbx',
     jump: '/models/electro/Electro_Jump_V2.fbx',
 
-    baseColor: '/textures/Electro_BaseColor.png',
-    metallicRoughness: '/textures/Electro_MetallicRoughness.png'
+    baseColor: '/textures/electro/Electro_BaseColor.png',
+    metallicRoughness: '/textures/electro/Electro_MetallicRoughness.png'
 };
